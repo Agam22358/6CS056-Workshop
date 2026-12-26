@@ -7,15 +7,17 @@ use App\Http\Requests\StoreCourseRequest;
 use App\Http\Requests\UpdateCourseRequest;
 use App\Http\Resources\CourseResource;
 use App\Models\Course;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class CourseController extends Controller
 {
-    public function index()
+    public function index(): AnonymousResourceCollection
     {
         return CourseResource::collection(Course::all());
     }
 
-    public function store(StoreCourseRequest $request)
+    public function store(StoreCourseRequest $request): JsonResponse
     {
         $course = Course::create($request->validated());
 
@@ -24,22 +26,22 @@ class CourseController extends Controller
             ->setStatusCode(201);
     }
 
-    public function show(Course $course)
+    public function show(Course $course): CourseResource
     {
         return new CourseResource($course);
     }
 
-    public function update(UpdateCourseRequest $request, Course $course)
+    public function update(UpdateCourseRequest $request, Course $course): CourseResource
     {
         $course->update($request->validated());
 
-        return new CourseResource($course);
+        return new CourseResource($course->fresh());
     }
 
-    public function destroy(Course $course)
+    public function destroy(Course $course): JsonResponse
     {
         $course->delete();
 
-        return response()->noContent();
+        return response()->json(null, 204);
     }
 }
