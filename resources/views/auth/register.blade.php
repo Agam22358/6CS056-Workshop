@@ -1,23 +1,19 @@
-<!DOCTYPE html>
-<html>
-<head><title>Register</title></head>
-<body>
-    @include('components.navbar')
-    <h1>Register</h1>
-    @if($errors->any())
-        <ul>
-            @foreach($errors->all() as $error)
-                <li>{{ $error }}</li>
-            @endforeach
-        </ul>
-    @endif
-    <form method="POST" action="{{ route('register') }}">
-        @csrf
-        <label>Name <input type="text" name="name" value="{{ old('name') }}" required></label><br><br>
-        <label>Email <input type="email" name="email" value="{{ old('email') }}" required></label><br><br>
-        <label>Password <input type="password" name="password" required></label><br><br>
-        <label>Confirm Password <input type="password" name="password_confirmation" required></label><br><br>
-        <button type="submit">Register</button>
-    </form>
-</body>
-</html>
+<x-layouts.app title="Register">
+    <div class="mx-auto w-full max-w-md rounded-lg border border-gray-200 bg-white p-5 shadow-sm sm:p-8">
+        <h1 class="mb-6 text-2xl font-bold text-gray-900">Register</h1>
+        <form method="POST" action="{{ route('register') }}" class="grid gap-5">
+            @csrf
+            <x-form-input label="Name" name="name" required />
+            <x-form-input label="Email" name="email" type="email" required />
+            <x-form-input label="Password" name="password" type="password" required />
+            <x-form-input label="Confirm Password" name="password_confirmation" type="password" required />
+            <button type="submit" class="cursor-pointer rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">
+                Register
+            </button>
+        </form>
+        <p class="mt-5 text-center text-sm text-gray-600">
+            Already have an account?
+            <a href="{{ route('login') }}" class="font-medium text-blue-600 hover:text-blue-800">Login</a>
+        </p>
+    </div>
+</x-layouts.app>
