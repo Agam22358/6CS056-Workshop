@@ -1,8 +1,10 @@
 <?php
 
+use App\Http\Controllers\AuthController;
 use App\Models\Course;
 use App\Models\Student;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\Rule;
 
@@ -10,114 +12,125 @@ Route::get('/', function () {
     return view('welcome');
 });
 
-/* ---------- STUDENTS ---------- */
-
-Route::get('/students', function () {
-    return view('student.list', ['students' => Student::all()]);
-})->name('students.index');
-
-// must come BEFORE /students/{id}
-Route::get('/students/create', function () {
-    return view('student.create');
+Route::middleware('guest')->group(function () {
+    Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
+    Route::post('/login', [AuthController::class, 'login']);
+    Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
+    Route::post('/register', [AuthController::class, 'register']);
 });
 
-Route::post('/students', function (Request $request) {
-    $validated = $request->validate([
-        'name'          => 'required|string|max:255',
-        'email'         => 'required|email|max:255|unique:students,email',
-        'phone'         => 'required|string|max:20',
-        'address'       => 'nullable|string|max:500',
-        'date_of_birth' => 'nullable|date',
-    ]);
+Route::middleware('auth')->group(function () {
+    Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
-    $student = Student::create($validated);
+    Route::get('/students', function () {
+        return view('student.list', ['students' => Student::all()]);
+    })->name('students.index');
 
-    return redirect()->route('students.index')
-        ->with('success', "Student {$student->name} created successfully!");
-});
+    Route::get('/students/create', function () {
+        return view('student.create');
+    });
 
-Route::get('/students/{id}', function ($id) {
-    return view('student.detail', ['student' => Student::findOrFail($id)]);
-});
+    Route::post('/students', function (Request $request) {
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'email' => 'required|email|max:255|unique:students,email',
+            'phone' => 'required|string|max:20',
+            'address' => 'nullable|string|max:500',
+            'date_of_birth' => 'nullable|date',
+        ]);
 
-Route::get('/students/{id}/edit', function ($id) {
-    return view('student.edit', ['student' => Student::findOrFail($id)]);
-});
+        $student = Student::create($validated);
 
-Route::put('/students/{id}', function (Request $request, $id) {
-    $student = Student::findOrFail($id);
+        return redirect()->route('students.index')
+            ->with('success', "Student {$student->name} created successfully!");
+    });
 
-    $validated = $request->validate([
-        'name'          => 'required|string|max:255',
-        'email'         => ['required', 'email', 'max:255',
-                            Rule::unique('students')->ignore($student->id)],
-        'phone'         => 'required|string|max:20',
-        'address'       => 'nullable|string|max:500',
-        'date_of_birth' => 'nullable|date',
-    ]);
+    Route::get('/students/{student}', function (Student $student) {
+        return view('student.detail', ['student' => $student]);
+    });
 
-    $student->update($validated);
+    Route::get('/students/{student}/edit', function (Student $student) {
+        return view('student.edit', ['student' => $student]);
+    });
 
-    return redirect('/students/' . $student->id)
-        ->with('success', 'Student updated successfully!');
-});
+    Route::put('/students/{student}', function (Request $request, Student $student) {
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'email' => ['required', 'email', 'max:255', Rule::unique('students')->ignore($student->id)],
+            'phone' => 'required|string|max:20',
+            'address' => 'nullable|string|max:500',
+            'date_of_birth' => 'nullable|date',
+        ]);
 
-Route::delete('/students/{id}', function ($id) {
-    Student::findOrFail($id)->delete();
+        $student->update($validated);
 
-    return redirect('/students')->with('success', 'Student deleted successfully!');
-});
+        return redirect('/students/'.$student->id)
+            ->with('success', 'Student updated successfully!');
+    });
 
-/* ---------- COURSES ---------- */
+    Route::delete('/students/{student}', function (Student $student) {
+        $student->delete();
 
-$courseRules = [
-    'name'        => 'required|string|max:255',
-    'description' => 'nullable|string|max:2000',
-    'duration'    => 'required|integer|min:1',
-    'fee'         => 'required|numeric|min:0',
-    'difficulty'  => 'required|in:Easy,Medium,Hard',
-];
+        return redirect('/students')->with('success', 'Student deleted successfully!');
+    });
 
-Route::get('/courses', function () {
-    return view('course.list', ['courses' => Course::all()]);
-})->name('courses.index');
+    $courseRules = [
+        'name' => 'required|string|max:255',
+        'description' => 'nullable|string|max:2000',
+        'duration' => 'required|integer|min:1',
+        'fee' => 'required|numeric|min:0',
+        'difficulty' => 'required|in:Easy,Medium,Hard',
+    ];
 
-Route::get('/courses/create', function () {
-    return view('course.create');
-});
+    Route::get('/courses', function (Request $request) {
+        $courses = $request->user()->role === 'admin'
+            ? Course::latest()->get()
+            : $request->user()->courses()->latest()->get();
 
-Route::post('/courses', function (Request $request) use ($courseRules) {
-    $validated = $request->validate($courseRules);
-    $validated['is_active'] = $request->boolean('is_active');
+        return view('course.list', ['courses' => $courses]);
+    })->name('courses.index');
 
-    $course = Course::create($validated);
+    Route::get('/courses/create', function () {
+        return view('course.create');
+    });
 
-    return redirect()->route('courses.index')
-        ->with('success', "Course {$course->name} created successfully!");
-});
+    Route::post('/courses', function (Request $request) use ($courseRules) {
+        $validated = $request->validate($courseRules);
+        $validated['is_active'] = $request->boolean('is_active');
 
-Route::get('/courses/{id}', function ($id) {
-    return view('course.detail', ['course' => Course::findOrFail($id)]);
-});
+        $course = $request->user()->courses()->create($validated);
 
-Route::get('/courses/{id}/edit', function ($id) {
-    return view('course.edit', ['course' => Course::findOrFail($id)]);
-});
+        return redirect()->route('courses.index')
+            ->with('success', "Course {$course->name} created successfully!");
+    });
 
-Route::put('/courses/{id}', function (Request $request, $id) use ($courseRules) {
-    $course = Course::findOrFail($id);
+    Route::get('/courses/{course}', function (Course $course) {
+        Gate::authorize('manage-course', $course);
 
-    $validated = $request->validate($courseRules);
-    $validated['is_active'] = $request->boolean('is_active');
+        return view('course.detail', ['course' => $course]);
+    });
 
-    $course->update($validated);
+    Route::get('/courses/{course}/edit', function (Course $course) {
+        Gate::authorize('manage-course', $course);
 
-    return redirect('/courses/' . $course->id)
-        ->with('success', 'Course updated successfully!');
-});
+        return view('course.edit', ['course' => $course]);
+    });
 
-Route::delete('/courses/{id}', function ($id) {
-    Course::findOrFail($id)->delete();
+    Route::put('/courses/{course}', function (Request $request, Course $course) use ($courseRules) {
+        Gate::authorize('manage-course', $course);
 
-    return redirect('/courses')->with('success', 'Course deleted successfully!');
+        $validated = $request->validate($courseRules);
+        $validated['is_active'] = $request->boolean('is_active');
+        $course->update($validated);
+
+        return redirect('/courses/'.$course->id)
+            ->with('success', 'Course updated successfully!');
+    });
+
+    Route::delete('/courses/{course}', function (Course $course) {
+        Gate::authorize('manage-course', $course);
+        $course->delete();
+
+        return redirect('/courses')->with('success', 'Course deleted successfully!');
+    });
 });

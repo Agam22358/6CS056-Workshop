@@ -4,6 +4,7 @@
     <title>Courses</title>
 </head>
 <body>
+    @include('components.navbar')
     <h1>Courses</h1>
 
     @if(session('success'))
